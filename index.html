@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FORMA — выбери свой тариф</title>
+<meta name="description" content="FORMA — фитнес-приложение с планами тренировок. Экран выбора тарифа: таймер акции, тарифы из API, выбор плана и оформление покупки." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#191c19; --panel:#232823; --card:#2a2f2a; --card-edge:#3a403a;
+    --green:#01342c; --green-soft:#2f4f43;
+    --yellow:#fdb056; --orange:#fd9d40; --orange-2:#e8862c;
+    --red:#fd4d44; --blue:#7c96c9; --ok:#35c759;
+    --ink:#f4f4f4; --muted:#a3aaa3; --dim:#6f766f;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Montserrat',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  /* ---------- sticky offer header with timer ---------- */
+  .offer{position:sticky;top:0;z-index:50;background:var(--green);text-align:center;padding:10px 16px 12px}
+  .offer__label{font-size:14px;font-weight:500;letter-spacing:.01em}
+  .offer__timer{margin-top:2px;font-size:22px;font-weight:800;color:var(--yellow);letter-spacing:.14em;display:inline-flex;align-items:center;gap:10px}
+  .offer__timer::before,.offer__timer::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--yellow)}
+  .offer--alarm .offer__timer{color:var(--red);animation:blink .6s steps(2,start) infinite}
+  .offer--alarm .offer__timer::before,.offer--alarm .offer__timer::after{background:var(--red)}
+  @keyframes blink{50%{opacity:.15}}
+
+  .page{max-width:1060px;margin:0 auto;padding:30px 24px 60px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+  .brand__mark{width:44px;height:24px}
+  .brand__name{font-weight:800;font-size:19px;letter-spacing:.22em}
+  h1{font-size:clamp(22px,3.6vw,34px);font-weight:800;margin-bottom:34px}
+  h1 em{font-style:normal;color:var(--orange)}
+
+  .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:36px;align-items:start}
+  .athlete{width:100%;border-radius:16px;display:block}
+
+  /* ---------- tariff cards ---------- */
+  .tariffs{display:flex;flex-direction:column;gap:16px}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .card{position:relative;background:var(--card);border:2px solid var(--card-edge);border-radius:16px;
+    padding:26px 16px 18px;text-align:center;cursor:pointer;transition:border-color .25s,transform .25s;user-select:none}
+  .card:hover{transform:translateY(-2px)}
+  .card--active{border-color:var(--blue)}
+  .card__badge{position:absolute;top:-11px;left:14px;background:var(--red);color:#fff;font-size:12px;font-weight:700;
+    padding:3px 8px;border-radius:6px}
+  .card__period{font-size:17px;font-weight:600;margin-bottom:12px}
+  .card__price{font-size:30px;font-weight:800}
+  .card__price small{font-size:20px;font-weight:700}
+  .card__full{margin-top:4px;color:var(--dim);text-decoration:line-through;font-size:14px;transition:opacity .5s,transform .5s}
+  .card__text{margin-top:16px;font-size:12.5px;color:var(--muted);line-height:1.45}
+  /* best (wide) card */
+  .card--best{display:grid;grid-template-columns:auto 1fr;gap:4px 22px;text-align:left;align-items:center;
+    border-color:var(--orange);padding:22px 22px 18px}
+  .card--best.card--active{border-color:var(--blue)}
+  .card--best .card__hit{position:absolute;top:10px;right:14px;color:var(--orange);font-size:13px;font-weight:700;text-transform:lowercase}
+  .card--best .card__text{margin:0;font-size:13px;grid-column:2;grid-row:1/span 3;align-self:center}
+  .card--best .card__period{margin-bottom:6px}
+  /* discount-gone state */
+  .expired .card__full{opacity:0;transform:translateY(-6px)}
+  .price-flip{display:inline-block;animation:priceflip .6s ease}
+  @keyframes priceflip{0%{transform:rotateX(90deg);opacity:0}100%{transform:rotateX(0);opacity:1}}
+
+  .note{display:flex;gap:10px;background:var(--panel);border-radius:12px;padding:14px 16px;font-size:13px;color:var(--muted);line-height:1.5}
+  .note b{color:var(--red);font-weight:800}
+
+  /* ---------- agreement + buy ---------- */
+  .agree{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5;cursor:pointer}
+  .agree input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:var(--orange);cursor:pointer}
+  .agree a{color:var(--muted)}
+  .agree--error{color:var(--red)}
+  .agree--error input{outline:2px solid var(--red);outline-offset:1px;border-radius:3px}
+  .agree--error a{color:var(--red)}
+
+  .buy{display:block;width:min(340px,100%);margin:4px 0 0;background:linear-gradient(180deg,var(--yellow),var(--orange-2));
+    color:#402a10;font:700 17px 'Montserrat';border:none;border-radius:12px;padding:16px 20px;cursor:pointer;
+    animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(253,157,64,.55);transform:scale(1)}50%{box-shadow:0 0 24px 4px rgba(253,157,64,.28);transform:scale(1.025)}}
+  .legal{font-size:11px;color:var(--dim);line-height:1.5;max-width:560px}
+
+  .guarantee{margin-top:26px;background:var(--panel);border-radius:14px;padding:22px}
+  .guarantee__pill{display:inline-block;border:1.5px solid var(--ok);color:var(--ok);font-size:13.5px;font-weight:600;
+    border-radius:999px;padding:7px 16px;margin-bottom:12px}
+  .guarantee p{font-size:14px;color:var(--muted);line-height:1.6}
+
+  /* ---------- responsive (375 / 320 from the design) ---------- */
+  @media (max-width:900px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .athlete{max-width:230px;margin:0 auto}
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .card{display:grid;grid-template-columns:auto 1fr;text-align:left;gap:2px 18px;align-items:center;padding:18px 16px}
+    .card__badge{left:auto;right:12px;top:-10px}
+    .card__text{grid-column:2;grid-row:1/span 3;margin:0;align-self:center}
+    .card--best .card__hit{top:auto;bottom:10px;right:14px}
+    h1{text-align:center}
+  }
+</style>
+
+<style id="custom-scrollbar">
+/* Кастомный скроллбар в палитре проекта */
+html{scrollbar-width:thin;scrollbar-color:#FD9D40 #191c19}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:#191c19}
+::-webkit-scrollbar-thumb{background:#FD9D40;border-radius:99px;border:2px solid #191c19}
+::-webkit-scrollbar-thumb:hover{filter:brightness(.85)}
+</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.92em' font-size='90'>💪</text></svg>">
+<meta property="og:title" content="FORMA — выбери свой тариф">
+<meta property="og:description" content="FORMA — фитнес-приложение с планами тренировок. Экран выбора тарифа: таймер акции, тарифы из API, выбор плана и оформление покупки.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://verno-dev.com/previews/fitness-paywall.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <header class="offer" id="offer">
+    <div class="offer__label">Успейте открыть пробную неделю</div>
+    <div class="offer__timer" id="timer" role="timer" aria-live="off">02 : 00</div>
+  </header>
+
+  <main class="page">
+    <div class="brand" aria-label="FORMA">
+      <svg class="brand__mark" viewBox="0 0 44 24" fill="none" aria-hidden="true">
+        <rect x="1"  y="4"  width="6" height="16" rx="2" fill="#FD9D40"/>
+        <rect x="37" y="4"  width="6" height="16" rx="2" fill="#FD9D40"/>
+        <rect x="8"  y="7"  width="4" height="10" rx="1.6" fill="#FDB056"/>
+        <rect x="32" y="7"  width="4" height="10" rx="1.6" fill="#FDB056"/>
+        <rect x="12" y="10.5" width="20" height="3" rx="1.5" fill="#F4F4F4"/>
+      </svg>
+      <span class="brand__name">FORMA</span>
+    </div>
+    <h1>Выбери подходящий для себя <em>тариф</em></h1>
+
+    <div class="layout">
+      <img class="athlete" src="athlete.webp" alt="Атлет" />
+
+      <div class="tariffs" id="tariffs">
+        <!-- cards render here -->
+        <div class="note"><b>!</b><span>Следуя плану на 3 месяца и более, люди получают в 2 раза лучший результат, чем за 1 месяц</span></div>
+
+        <label class="agree" id="agree">
+          <input type="checkbox" id="agreeBox" />
+          <span>Я согласен с <a href="#">офертой рекуррентных платежей</a> и <a href="#">Политикой конфиденциальности</a></span>
+        </label>
+
+        <button class="buy" id="buy" type="button">Купить</button>
+
+        <p class="legal">Нажимая кнопку «Купить», Пользователь соглашается на разовое списание денежных средств для получения пожизненного доступа к приложению. Пользователь соглашается, что данные кредитной/дебетовой карты будут сохранены для осуществления покупок дополнительных услуг сервиса в случае желания пользователя.</p>
+
+        <div class="guarantee">
+          <span class="guarantee__pill">гарантия возврата 30 дней</span>
+          <p>Мы уверены, что наш план сработает для тебя и ты увидишь видимые результаты уже через 4 недели! Мы даже готовы полностью вернуть твои деньги в течение 30 дней с момента покупки, если ты не получишь видимых результатов.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+(function(){
+  'use strict';
+  var API = 'https://t-core.fit-hub.pro/Test/GetTariffs';
+  // Фолбэк из макета — страница обязана работать, даже если тестовый API умрёт.
+  var FALLBACK = [
+    { id:'f', period:'Навсегда', price:5990, full_price:18990, is_best:true,  text:'Для тех, кто хочет всегда быть в форме и поддерживать здоровье' },
+    { id:'q', period:'3 месяца', price:1990, full_price:3990,  is_best:false, text:'Привести тело в порядок' },
+    { id:'m', period:'1 месяц',  price:990,  full_price:1690,  is_best:false, text:'Чтобы получить первые результаты' },
+    { id:'w', period:'1 неделя', price:690,  full_price:990,   is_best:false, text:'Чтобы просто начать' }
+  ];
+
+  var state = { tariffs: [], selected: null, expired: false };
+  var wrap = document.getElementById('tariffs');
+
+  function fmt(n){ return n.toLocaleString('ru-RU'); }
+  function discount(t){ return Math.round((1 - t.price / t.full_price) * 100); }
+
+  function render(){
+    var old = wrap.querySelectorAll('.card, .grid'); old.forEach(function(el){ el.remove(); });
+    var best = state.tariffs.filter(function(t){ return t.is_best; });
+    var rest = state.tariffs.filter(function(t){ return !t.is_best; });
+
+    best.forEach(function(t){ wrap.insertBefore(cardEl(t, true), wrap.firstChild); });
+    if (rest.length){
+      var grid = document.createElement('div'); grid.className = 'grid';
+      rest.forEach(function(t){ grid.appendChild(cardEl(t, false)); });
+      wrap.insertBefore(grid, wrap.children[best.length]);
+    }
+  }
+
+  function cardEl(t, isBest){
+    var el = document.createElement('div');
+    el.className = 'card' + (isBest ? ' card--best' : '') + (state.selected === t.id ? ' card--active' : '');
+    el.setAttribute('role','button'); el.tabIndex = 0;
+    var price = state.expired ? t.full_price : t.price;
+    el.innerHTML =
+      (!state.expired ? '<span class="card__badge">-' + discount(t) + '%</span>' : '') +
+      (isBest ? '<span class="card__hit">хит!</span>' : '') +
+      '<div class="card__period">' + t.period + '</div>' +
+      '<div class="card__price"><span class="js-price">' + fmt(price) + '</span> <small>₽</small></div>' +
+      '<div class="card__full">' + fmt(t.full_price) + ' ₽</div>' +
+      '<div class="card__text">' + t.text + '</div>';
+    function select(){ state.selected = t.id; render(); }
+    el.addEventListener('click', select);
+    el.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
+    return el;
+  }
+
+  // ---------- данные ----------
+  fetch(API, { signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined })
+    .then(function(r){ if (!r.ok) throw 0; return r.json(); })
+    .then(function(list){
+      var ok = Array.isArray(list) && list.length && list[0].period;
+      state.tariffs = ok ? list : FALLBACK;
+      if (!state.tariffs.some(function(t){ return t.is_best; })) state.tariffs[0].is_best = true;
+      state.selected = (state.tariffs.find(function(t){ return t.is_best; }) || state.tariffs[0]).id;
+      render();
+    })
+    .catch(function(){
+      state.tariffs = FALLBACK;
+      state.selected = FALLBACK[0].id;
+      render();
+    });
+
+  // ---------- таймер: 2 минуты,红ное мигание на последних 30 сек ----------
+  var left = 120;
+  var timerEl = document.getElementById('timer');
+  var offerEl = document.getElementById('offer');
+  function tick(){
+    var m = String(Math.floor(left / 60)).padStart(2,'0');
+    var s = String(left % 60).padStart(2,'0');
+    timerEl.textContent = m + ' : ' + s;
+    if (left <= 30) offerEl.classList.add('offer--alarm');
+    if (left === 0) return expire();
+    left--; setTimeout(tick, 1000);
+  }
+  function expire(){
+    offerEl.classList.remove('offer--alarm');
+    timerEl.textContent = '00 : 00';
+    state.expired = true;
+    // Анимация: зачёркнутая цена тает вверх, новая цена «переворачивается»
+    // на место старой (rotateX flip) — так взгляд остаётся на цифре и видно,
+    // что изменилось именно значение, а не вся карточка.
+    document.querySelectorAll('.card__full').forEach(function(el){ el.style.opacity = 0; el.style.transform = 'translateY(-6px)'; });
+    setTimeout(function(){
+      render();
+      document.querySelectorAll('.js-price').forEach(function(el){ el.classList.add('price-flip'); });
+      wrap.classList.add('expired');
+    }, 450);
+  }
+  tick();
+
+  // ---------- покупка: чекбокс обязателен ----------
+  var agree = document.getElementById('agree');
+  var box = document.getElementById('agreeBox');
+  box.addEventListener('change', function(){ if (box.checked) agree.classList.remove('agree--error'); });
+  document.getElementById('buy').addEventListener('click', function(){
+    if (!box.checked) { agree.classList.add('agree--error'); agree.scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    alert('Спасибо! Тариф «' + (state.tariffs.find(function(t){ return t.id === state.selected; }) || {}).period + '» оформлен (демо).');
+  });
+})();
+</script>
+</body>
+</html>
